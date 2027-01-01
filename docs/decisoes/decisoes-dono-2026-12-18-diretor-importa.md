@@ -2,7 +2,7 @@
 
 Registro versionado da decisão do dono/CEO sobre quem importa unidades no directorio (M1). Substitui a referência ao trecho do M2 que já não existe no HEAD.
 
-> **Status (2026-12-18):** decidida pelo dono/CEO, por voz, segundo registro interno do CTO (fora do repositório, não verificável aqui; transcrição não conferida). Alcance do import do diretor: só unidades, decidido pelo dono na mesma data (§2); o código ainda diverge (§4). Delegação do poder de importar: regra registrada pelo CTO (fora do repositório, não verificável aqui; ver §4). Mecanismo da delegação (tela, auditoria, revogação): a especificar na spec do M1.
+> **Status: pendente de confirmação escrita do dono (registro de 2026-12-18).** O teor abaixo vem de resumo do CTO fora do repositório, não verificável aqui; transcrição não conferida. Enquanto o dono não confirmar por escrito, o alcance do import do diretor (só unidades), a delegação do poder de importar e a condição de merge do §6 ficam registrados como pendentes, não como decisão verificada. O código ainda diverge (§4). Mecanismo da delegação (tela, auditoria, revogação): a especificar na spec do M1.
 
 ## 1. Pergunta de decisão
 
@@ -12,17 +12,17 @@ A delegação não consta da pergunta registrada. Ela aparece na resposta regist
 
 ## 2. Resposta do dono
 
-Resumo da resposta do dono (2026-12-18, por voz; origem: registro interno do CTO, fora do repositório, não verificável aqui; transcrição não conferida).
+Resumo da resposta atribuída ao dono (2026-12-18, por voz; origem: registro interno do CTO, fora do repositório, não verificável aqui; transcrição não conferida). Pendente de confirmação escrita do dono.
 
 Texto registrado (registro interno do CTO, fora do repositório; não é citação literal verificada em gravação ou transcrição):
 
 > o diretor é a pessoa com a credencial mais alta da administradora; deve ter o poder de importar unidades e pode delegar esse poder a outra pessoa.
 
-Segunda resposta, sobre o alcance do import (2026-12-18, por voz; origem: registro interno do CTO, fora do repositório, não verificável aqui; transcrição não conferida). Assunto: o que o director pode criar pelo import do M1. Resposta registrada:
+Segunda resposta, sobre o alcance do import (2026-12-18, por voz; origem: registro interno do CTO, fora do repositório, não verificável aqui; transcrição não conferida). Pendente de confirmação escrita do dono. Assunto: o que o director pode criar pelo import do M1. Resposta registrada:
 
 > Só unidades.
 
-Sentido registrado pelo CTO: no import, o director cria só unidades; pessoas, vínculos e rascunhos de coeficiente são só do admin_ph, a mesma regra das rotas diretas.
+Sentido registrado pelo CTO (pendente de confirmação escrita do dono): no import, o director cria só unidades; pessoas, vínculos e rascunhos de coeficiente são só do admin_ph, a mesma regra das rotas diretas.
 
 ## 3. Origem
 
@@ -33,21 +33,21 @@ Sentido registrado pelo CTO: no import, o director cria só unidades; pessoas, v
 ## 4. Efeito no sistema
 
 - Importação de unidades e escrita de unidades (`POST /v1/onboarding/imports`, `POST/PATCH /v1/units`): admin_ph e director. Os três handlers (`handleImportUnits`, `handleCreateUnit`, `handleUpdateUnit`) usam `unitWriteContext` em `apps/api/src/modules/directorio/handlers.ts`.
-- As rotas diretas de escrita de persons, coeficientes e versões de coeficiente aceitam só admin_ph. Pela decisão do dono (§2, segunda resposta), a mesma regra vale no import por CSV: o director importa só unidades; pessoas, vínculos e rascunhos de coeficiente pelo import são só do admin_ph.
+- As rotas diretas de escrita de persons, coeficientes e versões de coeficiente aceitam só admin_ph. Pela regra registrada no §2 (segunda resposta), ainda pendente de confirmação escrita do dono, a mesma regra valeria no import por CSV: o director importaria só unidades; pessoas, vínculos e rascunhos de coeficiente pelo import seriam só do admin_ph.
 - Divergência atual do código: quando o arquivo traz essas colunas, `POST /v1/onboarding/imports` ainda cria person, vínculo e versão de coeficiente em rascunho também quando quem importa é o director. O PR #1153 não muda esse comportamento; a correção está prevista sobre o PR #1158, que reescreve o import, e ainda não foi implementada. Publicar a versão de coeficiente já é só do admin_ph.
 - Delegação: regra de delegação registrada pelo CTO, fora do repositório, não verificada aqui. Quem recebe, prazo e alcance estão pendentes de definição na spec do M1, assim como o mecanismo técnico (tela, auditoria, revogação). A spec `docs/specs/modulos/M1-directorio.md` (§3, nota antes da matriz de permissões) registra a mesma pendência.
 - Export (D-6), fora desta decisão: o registro in-repo é `docs/product/decisoes.md:38` (`aceita`, CEO, 2026-12-10: `admin_ph` e consejo exportam, com log de auditoria). Este documento não trata do export; o efeito do registro interno de 2026-12-18 sobre `decisoes.md:38` não é verificável aqui.
 
 ## 5. Status
 
-- Decidida: sim, pelo dono/CEO em 2026-12-18, segundo registro interno do CTO (fora do repositório, não verificável aqui).
-- Alcance do import do director (só unidades): decidido pelo dono em 2026-12-18 (registro interno do CTO, fora do repositório, não verificável aqui). Implementação: pendente, prevista sobre o PR #1158.
-- Delegação: regra registrada pelo CTO, fora do repositório, não verificada aqui. Mecanismo (implementação e spec de tela, auditoria e revogação): pendente; não há implementação nem spec de delegação até este ponto.
+- Decisão: pendente de confirmação escrita do dono. O registro de 2026-12-18 é resumo do CTO fora do repositório, não verificável aqui.
+- Alcance do import do director (só unidades): registrado pelo CTO em 2026-12-18, pendente de confirmação escrita do dono. Implementação: pendente, prevista sobre o PR #1158.
+- Delegação: regra registrada pelo CTO, fora do repositório, não verificada aqui e pendente de confirmação escrita do dono. Mecanismo (implementação e spec de tela, auditoria e revogação): pendente; não há implementação nem spec de delegação até este ponto.
 - Export (D-6): não é objeto desta decisão. Registro in-repo: `docs/product/decisoes.md:38` (`aceita`, CEO, 2026-12-10).
 
 ## 6. Condição de merge
 
-Registro do CTO, fora do repositório, não verificável aqui (não é fala do dono verificada):
+Registro do CTO, fora do repositório, não verificável aqui (não é fala do dono verificada) e pendente de confirmação escrita do dono:
 
 - Texto não verificado (registro do CTO fora do repositório, transcrição não conferida). Não é permissão de merge.
 - Origem: resposta do dono registrada em 2026-12-18, por voz (registro interno do CTO).
@@ -59,4 +59,5 @@ Registro do CTO, fora do repositório, não verificável aqui (não é fala do d
 - Na chamada de voz, o assistente (Claude) perguntou ao dono se devia registrar a decisão da seção 2 (primeira resposta) com a confirmação dele por escrito, ou manter como estava. A resposta do dono, na mesma chamada, foi: "Sim, documento e tudo."
 - O que isso confirma: que o dono quer essa decisão documentada no repositório, com a confirmação de voz registrada aqui.
 - O que isso não confirma: não existe assinatura ou texto escrito do dono nesta data. A transcrição da chamada não foi conferida palavra por palavra, e a regra de delegação da seção 4 continua sem verificação no repositório.
-- Efeito no PR #1153: a linha "Importar CSV/Excel" da matriz de permissões da spec `docs/specs/modulos/M1-directorio.md` marca o diretor como permitido só para unidades, com a divergência atual do código indicada, e a delegação aparece como nota pendente de especificação.
+- Confirmação escrita do teor (o que o diretor pode importar): pendente. Sem ela, o alcance do import e a delegação ficam como pendentes neste registro.
+- Efeito no PR #1153: a linha "Importar CSV/Excel" da matriz de permissões da spec `docs/specs/modulos/M1-directorio.md` marca o diretor como `pendente` (hoje o código aceita o director no import e cria pessoas, vínculos e rascunho de coeficiente), com a divergência atual do código indicada, e a delegação aparece como nota pendente de especificação.
